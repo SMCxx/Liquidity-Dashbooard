@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Liquidity X</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#0a0a0a;color:white;font-family:-apple-system,sans-serif;padding:16px}
+.card{background:#161616;border-radius:12px;padding:16px;margin-bottom:12px;border:1px solid #222}
+.row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #1a1a1a}
+.row:last-child{border-bottom:none}
+.label{color:#888;font-size:14px}
+.value{font-weight:600;font-size:14px}
+.btn-group{display:flex;gap:10px;margin-top:8px}
+.btn{flex:1;padding:14px;border:none;border-radius:10px;font-weight:700;font-size:15px;cursor:pointer}
+.btn-start{background:#00cc66;color:#000}
+.btn-stop{background:#ff4757;color:#fff}
+.btn-login{background:#1e90ff;color:#fff}
+.status-badge{display:inline-block;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:600}
+.status-online{background:#00cc6633;color:#00cc66}
+.status-offline{background:#ff475733;color:#ff4757}
+#loginBox{display:none;background:#1a1a1a;padding:16px;border-radius:12px;margin-top:12px;border:1px solid #333}
+#loginBox input{width:100%;padding:12px;margin:6px 0;background:#222;color:white;border:1px solid #333;border-radius:8px;font-size:14px;box-sizing:border-box}
+#loginBox button{width:100%;padding:12px;border:none;border-radius:8px;font-weight:700;font-size:15px;margin-top:6px}
+.btn-connect{background:#1e90ff;color:#fff}
+.btn-cancel{background:#333;color:#888}
+</style>
+</head>
+<body>
+<h1>💰 Liquidity X</h1>
+<p style="color:#666;font-size:13px;margin-bottom:16px">Bot Controller</p>
+<div style="margin-bottom:12px">
+<span id="statusBadge" class="status-badge status-offline">● Offline</span>
+<span style="color:#666;font-size:13px;margin-left:10px" id="lastUpdate">Updating...</span>
+</div>
+<div class="card">
+<div class="row"><span class="label">💰 Balance</span><span class="value" id="balance">$0.00</span></div>
+<div class="row"><span class="label">📊 Equity</span><span class="value" id="equity">$0.00</span></div>
+<div class="row"><span class="label">📈 Spread</span><span class="value" id="spread">0.00</span></div>
+<div class="row"><span class="label">🎯 Lot</span><span class="value" id="lot">0.00</span></div>
+</div>
+<div class="card">
+<div class="row"><span class="label">H1 Trend</span><span class="value" id="h1">WAIT</span></div>
+<div class="row"><span class="label">M5 Trend</span><span class="value" id="m5">WAIT</span></div>
+<div class="row"><span class="label">💵 P&L</span><span class="value" id="pl">$0.00</span></div>
+<div class="row"><span class="label">📌 Positions</span><span class="value" id="pos">0 / 6</span></div>
+</div>
+<div class="card">
+<div style="font-size:13px;color:#888;margin-bottom:8px">📡 Signals</div>
+<div class="row"><span class="label">K03</span><span class="value" id="sig1">WAIT</span></div>
+<div class="row"><span class="label">K08</span><span class="value" id="sig2">WAIT</span></div>
+<div class="row"><span class="label">X05</span><span class="value" id="sig3">WAIT</span></div>
+<div class="row"><span class="label">X08</span><span class="value" id="sig4">WAIT</span></div>
+<div class="row"><span class="label">K05</span><span class="value" id="sig5">WAIT</span></div>
+<div class="row"><span class="label">X03</span><span class="value" id="sig6">WAIT</span></div>
+</div>
+<div class="btn-group">
+<button class="btn btn-start" onclick="sendCmd('START')">▶ START</button>
+<button class="btn btn-stop" onclick="sendCmd('STOP')">⏹ STOP</button>
+<button class="btn btn-login" onclick="toggleLogin()">🔐 LOGIN</button>
+</div>
+<div id="loginBox">
+<input id="brokerInput" placeholder="Broker Name">
+<input id="loginInput" placeholder="Login / Account">
+<input id="passwordInput" type="password" placeholder="Password">
+<input id="serverInput" placeholder="Server">
+<button class="btn-connect" onclick="sendLogin()">Connect Account</button>
+<button class="btn-cancel" onclick="toggleLogin()">Cancel</button>
+</div>
+<div style="margin-top:12px;padding:10px;background:#111;border-radius:8px;font-size:11px;color:#555">
+<div>Skip: <span id="skipReason">None</span></div>
+<div>Status: <span id="botStatusText">Stopped</span></div>
+</div>
+<script>
+const API_URL = 'https://liquidity-x.onrender.com';
+function fetchStatus() {
+fetch(API_URL + '/status')
+.then(r => r.json())
+.then(d => {
+document.getElementById('statusBadge').textContent = '● Online';
+document.getElementById('statusBadge').className = 'status-badge status-online';
+document.getElementById('balance').textContent = '$' + (d.balance || 0).toFixed(2);
+document.getElementById('equity').textContent = '$' + (d.equity || 0).toFixed(2);
+document.getElementById('spread').textContent = (d.spread || 0).toFixed(2);
+document.getElementById('lot').textContent = (d.lot || 0).toFixed(2);
+document.getElementById('h1').textContent = d.h1_trend || 'WAIT';
+document.getElementById('m5').textContent = d.m5_trend || 'WAIT';
+let pl = d.float_pl || 0;
+document.getElementById('pl').textContent = '$' + pl.toFixed(2);
+document.getElementById('pl').style.color = pl >= 0 ? '#00ff88' : '#ff4757';
+document.getElementById('pos').textContent = (d.open_positions || 0) + ' / 6';
+if (d.signals) {
+const sigs = ['K03', 'K08', 'X05', 'X08', 'K05', 'X03'];
+sigs.forEach((s, i) => {
+const el = document.getElementById('sig' + (i+1));
+const val = d.signals[s] || 'WAIT';
+el.textContent = val;
+el.style.color = val.includes('BUY') ? '#00ff88' : val.includes('SELL') ? '#ff4757' : '#888';
+});
+}
+document.getElementById('botStatusText').textContent = d.status || 'Stopped';
+document.getElementById('skipReason').textContent = d.skip_reason || 'None';
+})
+.catch(() => {
+document.getElementById('statusBadge').textContent = '● Offline';
+document.getElementById('statusBadge').className = 'status-badge status-offline';
+});
+}
+function sendCmd(cmd) {
+fetch(API_URL + '/command', {
+method: 'POST',
+headers: { 'Content-Type': 'application/json' },
+body: JSON.stringify({ command: cmd })
+}).then(() => fetchStatus());
+}
+function toggleLogin() {
+const box = document.getElementById('loginBox');
+box.style.display = box.style.display === 'block' ? 'none' : 'block';
+}
+function sendLogin() {
+const b = document.getElementById('brokerInput').value;
+const l = document.getElementById('loginInput').value;
+const p = document.getElementById('passwordInput').value;
+const s = document.getElementById('serverInput').value;
+sendCmd('LOGIN|' + b + '|' + l + '|' + p + '|' + s);
+toggleLogin();
+}
+fetchStatus();
+setInterval(fetchStatus, 10000);
+</script>
+</body>
+</html>
